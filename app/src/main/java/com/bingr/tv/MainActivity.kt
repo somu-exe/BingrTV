@@ -55,12 +55,18 @@ class MainActivity : Activity() {
 
     private val chrome = object : WebChromeClient() {
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-            if (customView != null) { callback.onCustomViewHidden(); return }
+            if (customView != null) {
+                callback.onCustomViewHidden()
+                return
+            }
             customView = view
             customCallback = callback
             (window.decorView as ViewGroup).addView(
                 view,
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
             )
             web.visibility = View.GONE
         }
@@ -80,19 +86,41 @@ class MainActivity : Activity() {
         web = WebView(this)
         setContentView(web)
 
-        web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            mediaPlaybackRequiresUserGesture = false
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-        }
-        CookieManager.getInstance().apply {
-            setAcceptCookie(true)
-            setAcceptThirdPartyCookies(web, true)
-        }
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.mediaPlaybackRequiresUserGesture = false
+        web.settings.javaScriptCanOpenWindowsAutomatically = false
+        web.settings.setSupportMultipleWindows(false)
+
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
 
         web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
                 val host = request.url.host ?: return true
-                return !host.contains("bingr.st")
+                return !host.endsWith("bingr.st")
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                view.evaluateJavascript(adOffJs, null)
+            }
+        }
+        web.webChromeClient = chrome
+        web.requestFocus()
+        web.loadUrl(startUrl)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customView != null) {
+            chrome.onHideCustomView()
+        } else if (web.canGoBack()) {
+            web.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+}
