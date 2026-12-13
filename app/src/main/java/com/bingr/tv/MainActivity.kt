@@ -15,26 +15,37 @@ class MainActivity : Activity() {
 
     private val startUrl = "https://bingr.st/home"
 
+    // Taps the "Ads on" pill, then taps "Turn off" in the popup.
     private val adOffJs = """
         (function () {
-          if (window.__adOffDone) return;
-          var re = /turn\s*off\s*ads?/i;
-          function tryClick() {
-            var els = document.querySelectorAll('button,[role=button],[role=switch],a,label,div,span');
-            for (var i = 0; i < els.length; i++) {
-              var t = (els[i].innerText || '').trim();
-              if (t.length > 0 && t.length < 40 && re.test(t)) {
-                els[i].click();
-                window.__adOffDone = true;
-                return true;
-              }
-            }
-            return false;
+          if (window.__adOffRunning) return;
+          window.__adOffRunning = true;
+          var SEL = 'button,[role=button],[role=switch],label,a,span,div,p';
+          var stage = 0, tries = 0, sinceClick = 0;
+          function txt(e) { return ((e.innerText || e.textContent || '') + '').trim().toLowerCase(); }
+          function find(re) {
+            var els = document.querySelectorAll(SEL), best = null;
+            for (var i = 0; i < els.length; i++) { if (re.test(txt(els[i]))) best = els[i]; }
+            return best;
           }
-          if (tryClick()) return;
-          var obs = new MutationObserver(function () { if (tryClick()) obs.disconnect(); });
-          obs.observe(document.documentElement, { childList: true, subtree: true });
-          setTimeout(function () { obs.disconnect(); }, 30000);
+          function clickIt(el) {
+            var t = el.closest('button,[role=button],[role=switch],label') || el;
+            t.click();
+          }
+          var timer = setInterval(function () {
+            tries++;
+            if (tries > 100) { clearInterval(timer); window.__adOffRunning = false; return; }
+            if (stage === 0) {
+              if (find(/^ads off$/)) { clearInterval(timer); return; }
+              var toggle = find(/^ads on$/);
+              if (toggle) { clickIt(toggle); stage = 1; sinceClick = 0; }
+            } else {
+              sinceClick++;
+              var btn = find(/^turn off$/);
+              if (btn) { clickIt(btn); clearInterval(timer); }
+              else if (sinceClick > 10) { stage = 0; }
+            }
+          }, 300);
         })();
     """.trimIndent()
 
@@ -84,24 +95,4 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val host = request.url.host ?: return true
-                return !(host == "bingr.st" || host.endsWith(".bingr.st"))
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                view.evaluateJavascript(adOffJs, null)
-            }
-        }
-        web.webChromeClient = chrome
-        web.requestFocus()
-        web.loadUrl(startUrl)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        when {
-            customView != null -> chrome.onHideCustomView()
-            web.canGoBack() -> web.goBack()
-            else -> super.onBackPressed()
-        }
-    }
-}
+                return !(host == "bingr.st" || host.en
