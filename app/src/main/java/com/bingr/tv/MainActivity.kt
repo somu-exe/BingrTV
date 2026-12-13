@@ -95,4 +95,4 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val host = request.url.host ?: return true
-                return !(host == "bingr.st" || host.en
+                return !host.contains("bingr.st")
